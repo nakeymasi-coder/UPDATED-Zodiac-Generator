@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zodiac Prompt Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { --bg1:#090612; --bg2:#120a26; --bg3:#0a1630; --panel:rgba(12,14,28,.76); --line:rgba(167,139,250,.25); --text:#f5ecff; --muted:#cab9f5; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--text); font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+      background: radial-gradient(circle at 15% 20%,rgba(34,211,238,.12),transparent 25%),
+        radial-gradient(circle at 85% 15%,rgba(244,114,182,.12),transparent 25%),
+        radial-gradient(circle at 50% 80%,rgba(139,92,246,.18),transparent 30%),
+        linear-gradient(135deg,var(--bg1),var(--bg2) 45%,var(--bg3));
+      min-height:100vh; overflow-x:hidden; }
+    .stars,.stars::before,.stars::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:0; background-repeat:repeat; background-size:420px 420px; }
+    .stars { background-image:radial-gradient(2px 2px at 30px 40px,rgba(255,255,255,.95),transparent 60%),radial-gradient(1px 1px at 100px 140px,rgba(255,255,255,.75),transparent 60%),radial-gradient(1.5px 1.5px at 230px 180px,rgba(167,139,250,.9),transparent 60%),radial-gradient(1.5px 1.5px at 340px 60px,rgba(34,211,238,.9),transparent 60%),radial-gradient(1px 1px at 390px 290px,rgba(255,255,255,.9),transparent 60%); animation:drift1 90s linear infinite; opacity:.7; }
+    .stars::before { background-image:radial-gradient(2px 2px at 80px 90px,rgba(255,255,255,.8),transparent 60%),radial-gradient(1px 1px at 150px 250px,rgba(255,255,255,.75),transparent 60%),radial-gradient(1.5px 1.5px at 300px 200px,rgba(244,114,182,.8),transparent 60%),radial-gradient(1px 1px at 360px 120px,rgba(255,255,255,.65),transparent 60%); animation:drift2 130s linear infinite; opacity:.45; }
+    .stars::after { background-image:radial-gradient(1px 1px at 40px 300px,rgba(255,255,255,.75),transparent 60%),radial-gradient(1.5px 1.5px at 210px 60px,rgba(167,139,250,.75),transparent 60%),radial-gradient(1px 1px at 330px 310px,rgba(34,211,238,.8),transparent 60%),radial-gradient(2px 2px at 390px 180px,rgba(255,255,255,.75),transparent 60%); animation:pulse 18s ease-in-out infinite; opacity:.35; }
+    @keyframes drift1{from{transform:translate3d(0,0,0)}to{transform:translate3d(-120px,-180px,0)}}
+    @keyframes drift2{from{transform:translate3d(0,0,0)}to{transform:translate3d(160px,-120px,0)}}
+    @keyframes pulse{0%,100%{opacity:.2}50%{opacity:.45}}
+    .wrap{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:24px;}
+    .glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04);border-radius:24px;}
+    .hero{padding:24px;} .section{padding:18px;}
+    .label{display:block;margin-bottom:8px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#dccfff;}
+    .muted{color:var(--muted);}
+    .field,.prompt{width:100%;border-radius:16px;border:1px solid rgba(167,139,250,.28);background:rgba(8,12,27,.92);color:var(--text);padding:12px 14px;}
+    .field:focus,.prompt:focus{outline:none;border-color:rgba(167,139,250,.6);box-shadow:0 0 0 4px rgba(139,92,246,.12);}
+    select[multiple].field{min-height:146px;} textarea.field{min-height:82px;resize:vertical;}
+    .prompt{min-height:260px;resize:vertical;line-height:1.6;font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(6,10,24,.96);}
+    .btn{border:1px solid rgba(167,139,250,.28);border-radius:999px;padding:11px 16px;color:#f5f3ff;background:rgba(139,92,246,.12);transition:.2s ease;font-weight:600;cursor:pointer;}
+    .btn:hover{transform:translateY(-1px);background:rgba(139,92,246,.2);}
+    .btn.primary{background:linear-gradient(135deg,rgba(139,92,246,.95),rgba(34,211,238,.85));border-color:transparent;}
+    .chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 12px;background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.22);font-size:12px;color:#efe9ff;}
+    .lock.active{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.5);color:#d1fae5;}
+    .grid-main{display:grid;grid-template-columns:1.35fr .95fr;gap:24px;}
+    .grid-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+    .grid-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+    .field-card{border-radius:22px;border:1px solid rgba(167,139,250,.15);background:rgba(0,0,0,.16);padding:16px;}
+    .row{display:flex;gap:12px;flex-wrap:wrap;}
+    .between{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+    .stack{display:grid;gap:24px;}
+    .tiny{font-size:11px;color:#c8bdf0;line-height:1.45;}
+    .footer{color:#d9d0f5;text-align:center;padding:30px 16px 50px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;}
+    .hidden{display:none!important;}
+    /* ── ANIMATIONS ── */
+    @keyframes fadeInUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes titlePulse{0%,100%{text-shadow:0 0 20px rgba(139,92,246,.6),0 0 40px rgba(34,211,238,.3)}50%{text-shadow:0 0 40px rgba(139,92,246,1),0 0 80px rgba(34,211,238,.6),0 0 120px rgba(244,114,182,.4)}}
+    @keyframes sparklePop{0%{opacity:0;transform:scale(0) rotate(0deg)}40%{opacity:1;transform:scale(1.2) rotate(180deg)}100%{opacity:0;transform:scale(0) rotate(360deg)}}
+    @keyframes sparkleFloat{0%{transform:translateY(0) translateX(0);opacity:0}10%{opacity:1}90%{opacity:.6}100%{transform:translateY(-120px) translateX(var(--sx,20px));opacity:0}}
+
+    /* fade-in on load */
+    .glass{animation:fadeInUp .6s ease both;}
+    .glass:nth-child(1){animation-delay:.05s}
+    .glass:nth-child(2){animation-delay:.12s}
+    .glass:nth-child(3){animation-delay:.18s}
+    .glass:nth-child(4){animation-delay:.24s}
+    .glass:nth-child(5){animation-delay:.3s}
+
+    /* title pulse */
+    #main-hero-title{animation:titlePulse 3s ease-in-out infinite;}
+
+    /* button hover glow */
+    .btn{transition:.22s ease;position:relative;}
+    .btn:hover{transform:translateY(-2px);box-shadow:0 0 18px rgba(139,92,246,.55),0 0 32px rgba(34,211,238,.25);}
+    .btn.primary:hover{box-shadow:0 0 24px rgba(139,92,246,.8),0 0 48px rgba(34,211,238,.4);}
+
+    /* card hover glow */
+    .field-card{transition:border-color .22s, box-shadow .22s;}
+    .field-card:hover{border-color:rgba(167,139,250,.45);box-shadow:0 0 20px rgba(139,92,246,.2);}
+    .glass.section:hover{box-shadow:0 10px 40px rgba(0,0,0,.35),0 0 30px rgba(139,92,246,.12),inset 0 1px 0 rgba(255,255,255,.04);}
+
+    /* sparkle canvas */
+    #sparkleCanvas{position:fixed;inset:0;pointer-events:none;z-index:2;}
+    .art-section-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+    .art-badge{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;background:linear-gradient(135deg,rgba(245,158,11,.4),rgba(139,92,246,.4));border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:4px 12px;color:#fde68a;}
+    .art-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+    @media(max-width:900px){.art-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:600px){.art-grid{grid-template-columns:1fr}}
+    /* Toggle */
+    .toggle-wrap{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:18px;border:1px solid rgba(167,139,250,.22);background:rgba(0,0,0,.18);margin-bottom:16px;}
+    .toggle-track{position:relative;width:48px;height:26px;border-radius:999px;background:rgba(139,92,246,.18);border:1px solid rgba(167,139,250,.35);cursor:pointer;transition:background .25s;flex-shrink:0;}
+    .toggle-track.on{background:linear-gradient(135deg,rgba(139,92,246,.9),rgba(34,211,238,.8));border-color:transparent;}
+    .toggle-thumb{position:absolute;top:4px;left:4px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .25s;pointer-events:none;}
+    .toggle-track.on .toggle-thumb{transform:translateX(22px);}
+    .toggle-label{font-size:13px;font-weight:700;color:#dccfff;} .toggle-sub{font-size:11px;color:#cab9f5;margin-top:2px;}
+    .char-badge{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:linear-gradient(135deg,rgba(79,70,229,.5),rgba(245,158,11,.4));border:1px solid rgba(245,158,11,.4);border-radius:999px;padding:4px 10px;color:#fde68a;}
+    /* Char body slide */
+    #charBody{overflow:hidden;transition:opacity .25s;}
+    #charBody.off{opacity:.3;pointer-events:none;max-height:0;}
+    #charBody.on{opacity:1;pointer-events:all;max-height:9999px;}
+    /* Auto trait */
+    .auto-trait{display:block;font-size:11px;color:#c4b5fd;background:rgba(139,92,246,.18);border:1px solid rgba(167,139,250,.25);border-radius:8px;padding:6px 10px;line-height:1.4;margin-top:4px;}
+    /* Copy flash */
+    .flash{font-size:11px;color:#34d399;font-weight:700;opacity:0;transition:opacity .3s;margin-left:4px;}
+    .flash.show{opacity:1;}
+    @media(max-width:1100px){.grid-main{grid-template-columns:1fr}.grid-presets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:760px){.wrap{padding:14px}.grid-fields,.grid-presets{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="stars"></div>
+<canvas id="sparkleCanvas"></canvas>
+<div class="wrap">
+
+  <!-- HERO -->
+  <section class="glass hero">
+    <div class="between" style="align-items:flex-start;flex-wrap:wrap;">
+      <div>
+        <div class="chip" style="margin-bottom:12px;">Celestial · Luxury · Photo + Video</div>
+        <h1 id="main-hero-title" style="margin:0;font-size:clamp(2rem,4vw,3.5rem);font-weight:800;line-height:1.05;">Zodiac Prompt Generator</h1>
+        <p id="generator-title" class="muted" style="margin:6px 0 0;font-size:1rem;font-weight:600;letter-spacing:.04em;"></p>
+        <p class="muted" style="max-width:880px;margin:12px 0 0;">Build premium zodiac photo and video prompts with full scene control, character styling, and celestial aesthetics.</p>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="jumpToOutput" type="button">Jump to Output</button>
+        <button class="btn" id="generateTop" type="button">Generate Prompts</button>
+      </div>
+    </div>
+  </section>
+
+  <div style="height:24px"></div>
+
+  <!-- HOW TO USE -->
+  <section class="glass section">
+    <div class="between" style="align-items:flex-start;flex-wrap:wrap;">
+      <div>
+        <h2 style="margin:0 0 8px;font-size:1.125rem;font-weight:700;">How to Use</h2>
+        <p class="muted" style="margin:0;max-width:900px;">Pick your zodiac, customize the visual controls, then toggle Character Control on to add a styled subject to your scene. Purple auto-traits pull from the zodiac sign. Gender gates hair, pose, and makeup automatically.</p>
+      </div>
+      <div class="row">
+        <div class="chip">15 Presets</div>
+        <div class="chip">Multi-Select</div>
+        <div class="chip">Character Control</div>
+        <div class="chip">Gender-Gated</div>
+      </div>
+    </div>
+  </section>
+
+  <div style="height:24px"></div>
+
+  <!-- ══ ART DIRECTION SECTION ══ -->
+  <section class="glass section" style="margin-bottom:24px;">
+    <div class="art-section-header">
+      <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Art Direction</h2>
+      <span class="art-badge">New</span>
+      <div class="tiny" style="margin-left:auto;">Multi-select any category · Bakes into photo and video prompts automatically</div>
+    </div>
+    <div class="art-grid">
+
+      <!-- Art Style -->
+      <div class="field-card">
+        <span class="label">Art Style</span>
+        <select id="artStyle" class="field" multiple size="8" onchange="generateOutputs()">
+          <option value="none">None</option>
+          <option value="dark neon celestial — deep black background, glowing purple, gold and hot pink neon light, cosmic glow, luxury fantasy editorial">Dark Neon Celestial</option>
+          <option value="hot pink graffiti drip — bold 3D graffiti-style lettering, dripping paint, lion or zodiac animal sitting on text, pink monochrome, street art energy">Hot Pink Graffiti Drip</option>
+          <option value="bubblegum airbrush drip — magenta and fuchsia airbrush gradient, sparkle starbursts, heart accents, glossy drip lettering, clean white background, girly pop energy">Bubblegum Airbrush Drip</option>
+          <option value="dark neon street art — black background, electric purple, cyan and blue graffiti glow, bold brushstroke lettering, neon-lit celestial figure, urban luxury">Dark Neon Street Art</option>
+          <option value="lip art fantasy — macro close-up of glossy lips, entire zodiac scene painted inside the lips, glitter and sparkle, ultra-realistic skin texture, cinematic beauty editorial">Lip Art Fantasy</option>
+          <option value="3D jeweled royal — chrome and sapphire 3D dimensional letters, royal crowns on letters, diamond gem centerpiece, gold trim, dark grey luxury background, regal authority">3D Jeweled Royal</option>
+          <option value="celestial watercolor — soft dreamy watercolor washes, delicate ink line work, pastel celestial tones, whimsical and ethereal">Celestial Watercolor</option>
+          <option value="dark gothic luxury — deep black and crimson, ornate baroque details, gothic arches, candle glow, dramatic editorial darkness">Dark Gothic Luxury</option>
+          <option value="holographic chrome — iridescent chrome surfaces, rainbow light refraction, liquid metal texture, futuristic luxury editorial">Holographic Chrome</option>
+          <option value="vintage tattoo flash — traditional tattoo illustration style, bold black outlines, limited jewel-tone palette, classic flash sheet aesthetic">Vintage Tattoo Flash</option>
+          <option value="cosmic editorial luxury — fashion magazine cover energy, high-contrast cinematic photography style, celestial elements as haute couture">Cosmic Editorial Luxury</option>
+          <option value="neon retro 80s — synthwave sunset palette, hot pink and electric blue, bold retro typography, grid lines, nostalgic neon glow">Neon Retro 80s</option>
+        </select>
+      </div>
+
+      <!-- Text Treatment -->
+      <div class="field-card">
+        <span class="label">Text Treatment</span>
+        <select id="artText" class="field" multiple size="8" onchange="generateOutputs()">
+          <option value="none">None</option>
+          <option value="3D graffiti drip lettering with paint drips falling from each letter">3D Graffiti Drip</option>
+          <option value="glowing neon sign lettering with electric light halo">Glowing Neon Sign</option>
+          <option value="chrome metallic 3D letters with reflective surface">Chrome Metallic 3D</option>
+          <option value="jeweled encrusted letters with embedded diamonds and gems">Jeweled Encrusted</option>
+          <option value="airbrush gradient lettering with smooth color fade">Airbrush Gradient</option>
+          <option value="liquid gold molten lettering with dripping gold texture">Liquid Gold Molten</option>
+          <option value="bold cursive script with thick glossy shadow">Bold Cursive Gloss</option>
+          <option value="stacked gothic blackletter with ornate serifs">Gothic Blackletter</option>
+          <option value="cosmic starfield lettering with stars and nebula inside each letter">Cosmic Starfield Letters</option>
+          <option value="lip art lettering written across glossy lips surface">Lip Art Lettering</option>
+          <option value="watercolor brushstroke lettering with ink wash edges">Watercolor Brushstroke</option>
+          <option value="holographic foil lettering with rainbow shimmer">Holographic Foil</option>
+          <option value="carved stone relief lettering with shadow depth">Carved Stone Relief</option>
+          <option value="fire and flame lettering with ember sparks">Fire Flame Letters</option>
+          <option value="crystal ice lettering with frozen texture and frost cracks">Crystal Ice Letters</option>
+        </select>
+      </div>
+
+      <!-- Accent Elements -->
+      <div class="field-card">
+        <span class="label">Accent Elements</span>
+        <select id="artAccents" class="field" multiple size="8" onchange="generateOutputs()">
+          <option value="none">None</option>
+          <option value="royal crown accent on top letter or floating above sign">Royal Crown</option>
+          <option value="heart accent in matching color palette">Heart Accent</option>
+          <option value="4-point sparkle stars scattered throughout">Sparkle Stars</option>
+          <option value="paint drips falling from text and elements">Paint Drips</option>
+          <option value="diamond gem centerpiece">Diamond Gem</option>
+          <option value="sunburst rays radiating from center">Sunburst Rays</option>
+          <option value="zodiac constellation dot pattern overlay">Constellation Dots</option>
+          <option value="glitter dust particles floating in scene">Glitter Dust</option>
+          <option value="ornate floral and leaf border framing">Floral Border Frame</option>
+          <option value="celestial halo ring glowing around focal point">Celestial Halo Ring</option>
+          <option value="chain and jewel drape accent">Chain Jewel Drape</option>
+          <option value="cosmic smoke and mist swirling around elements">Cosmic Smoke Swirls</option>
+          <option value="water splash and droplet accents">Water Splash Drops</option>
+          <option value="lightning bolt energy accents">Lightning Bolt Energy</option>
+          <option value="moon phases arranged decoratively">Moon Phases</option>
+          <option value="zodiac symbol as large background watermark">Zodiac Symbol Watermark</option>
+        </select>
+      </div>
+
+      <!-- Color Mood -->
+      <div class="field-card">
+        <span class="label">Color Mood</span>
+        <select id="artColor" class="field" multiple size="8" onchange="generateOutputs()">
+          <option value="none">None</option>
+          <option value="hot pink monochrome — all shades of pink from magenta to blush">Hot Pink Monochrome</option>
+          <option value="purple and gold luxury — deep violet with 24k gold accents">Purple and Gold Luxury</option>
+          <option value="electric neon — cyan, magenta, electric blue on black">Electric Neon</option>
+          <option value="sapphire and gold royal — deep navy blue with gold trim">Sapphire and Gold Royal</option>
+          <option value="teal and chrome futuristic — icy teal with silver metallic">Teal and Chrome</option>
+          <option value="black and gold editorial — pure black with gold leaf accents">Black and Gold Editorial</option>
+          <option value="rose gold and blush — warm pinks and champagne gold">Rose Gold and Blush</option>
+          <option value="red and black dramatic — crimson, scarlet and deep black">Red and Black Dramatic</option>
+          <option value="cosmic nebula — deep space purples, blues and stardust whites">Cosmic Nebula Palette</option>
+          <option value="emerald and gold rich — deep forest green with gold">Emerald and Gold</option>
+          <option value="holographic rainbow — full spectrum iridescent shimmer">Holographic Rainbow</option>
+          <option value="icy blue and silver — glacial blue with silver chrome">Icy Blue and Silver</option>
+          <option value="sunset warm — coral, tangerine, gold and warm pink">Sunset Warm</option>
+          <option value="midnight jewel — deep midnight black with ruby, emerald and sapphire gem tones">Midnight Jewel Tones</option>
+        </select>
+      </div>
+
+      <!-- Background Style -->
+      <div class="field-card">
+        <span class="label">Background Style</span>
+        <select id="artBackground" class="field" multiple size="8" onchange="generateOutputs()">
+          <option value="none">None</option>
+          <option value="pure black background — deep flat black, all focus on subject">Pure Black</option>
+          <option value="pure white background — clean bright white, graphic design ready">Pure White</option>
+          <option value="deep space galaxy background — stars, nebula, and cosmic dust">Deep Space Galaxy</option>
+          <option value="dark gradient vignette — black edges fading to rich dark center color">Dark Gradient Vignette</option>
+          <option value="sunburst radial lines background — rays from center point">Sunburst Radial Lines</option>
+          <option value="luxury dark grey background — matte dark slate surface">Luxury Dark Grey</option>
+          <option value="watercolor wash background — soft loose painted color field">Watercolor Wash</option>
+          <option value="grunge texture background — gritty worn surface with depth">Grunge Texture</option>
+          <option value="holographic foil background — shifting rainbow metallic surface">Holographic Foil</option>
+          <option value="marble luxury background — swirling marble stone texture">Marble Luxury</option>
+          <option value="cosmic mist background — swirling colored fog and galaxy mist">Cosmic Mist</option>
+          <option value="neon grid background — retro synthwave perspective grid">Neon Grid Synthwave</option>
+          <option value="macro skin texture background — extreme close-up of skin surface">Macro Skin Texture</option>
+          <option value="transparent PNG ready — subject isolated, no background">Transparent PNG Ready</option>
+        </select>
+      </div>
+
+      <!-- Finish & Rendering -->
+      <div class="field-card">
+        <span class="label">Finish &amp; Rendering</span>
+        <select id="artFinish" class="field" multiple size="8" onchange="generateOutputs()">
+          <option value="none">None</option>
+          <option value="ultra-glossy lacquer finish — wet and reflective surface">Ultra Glossy Lacquer</option>
+          <option value="matte velvet finish — soft flat non-reflective surface">Matte Velvet</option>
+          <option value="metallic chrome finish — mirror-like metallic surface">Metallic Chrome</option>
+          <option value="glitter and sparkle finish — embedded glitter throughout">Glitter Sparkle</option>
+          <option value="airbrush smooth gradient finish — seamless color transitions">Airbrush Smooth</option>
+          <option value="glow bloom finish — soft luminous glow radiating from all elements">Glow Bloom</option>
+          <option value="hand-painted illustration finish — visible brushstroke texture">Hand-Painted Illustration</option>
+          <option value="hyper-realistic 3D render finish — photorealistic materials and lighting">Hyper-Realistic 3D Render</option>
+          <option value="sticker-ready finish — bold outlines, clean edges, print ready">Sticker Ready</option>
+          <option value="tattoo flash finish — flat ink illustration style with bold outlines">Tattoo Flash Finish</option>
+          <option value="holographic shimmer finish — color shifts with viewing angle">Holographic Shimmer</option>
+          <option value="embossed relief finish — raised dimensional surface texture">Embossed Relief</option>
+          <option value="digital painting finish — rich textured digital art surface">Digital Painting</option>
+          <option value="crystalline jewel finish — faceted gem-like surfaces throughout">Crystalline Jewel</option>
+        </select>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="grid-main">
+    <div class="stack">
+
+      <!-- PRESETS -->
+      <section class="glass section">
+        <div class="between" style="margin-bottom:14px;">
+          <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Presets</h2>
+          <div class="tiny">Click to apply a styled starting point.</div>
+        </div>
+        <div id="presetGrid" class="grid-presets"></div>
+      </section>
+
+      <!-- ACTION BUTTONS -->
+      <section class="glass section">
+        <div class="row">
+          <button class="btn primary" id="generateMain" type="button">Generate Prompts</button>
+          <button class="btn" id="variationBtn" type="button">3 Variations</button>
+          <button class="btn" id="randomizeBtn" type="button">Randomizer</button>
+          <button class="btn" id="clearBtn" type="button">Clear All</button>
+          <button class="btn" id="saveBtn" type="button">Save Prompt</button>
+          <button class="btn" id="copyPhotoBtn" type="button">Copy Photo <span class="flash" id="flashPhoto">✓ Copied!</span></button>
+          <button class="btn" id="copyVideoBtn" type="button">Copy Video <span class="flash" id="flashVideo">✓ Copied!</span></button>
+        </div>
+      </section>
+
+      <!-- ══ CHARACTER CONTROL ══ -->
+      <section class="glass section">
+        <div class="toggle-wrap">
+          <div class="toggle-track" id="charToggle" onclick="toggleChar()">
+            <div class="toggle-thumb"></div>
+          </div>
+          <div>
+            <div class="toggle-label">Character Control</div>
+            <div class="toggle-sub">Off = zodiac-only prompt &nbsp;·&nbsp; On = add a subject to the scene</div>
+          </div>
+          <span class="char-badge">New</span>
+        </div>
+
+        <div id="charBody" class="off">
+          <div class="grid-fields">
+
+            <!-- Gender -->
+            <div class="field-card">
+              <span class="label">Gender</span>
+              <select id="charGender" class="field" onchange="onGenderChange()">
+                <option value="none">None</option>
+                <option value="woman">Woman</option>
+                <option value="man">Man</option>
+                <option value="nonbinary">Non-binary / Androgynous</option>
+              </select>
+            </div>
+
+            <!-- Ethnicity -->
+            <div class="field-card">
+              <span class="label">Ethnicity / Background</span>
+              <select id="charEthnicity" class="field" onchange="generateOutputs()">
+                <option value="none">None</option>
+                <option value="African American, deep rich brown skin tone">African American — Deep Rich Brown</option>
+                <option value="African American, medium warm brown skin tone">African American — Medium Warm Brown</option>
+                <option value="African, dark ebony skin tone">African — Dark Ebony</option>
+                <option value="Afro-Caribbean, rich chocolate brown skin tone">Afro-Caribbean — Rich Chocolate</option>
+                <option value="Afro-Latina, warm golden brown skin tone">Afro-Latina — Warm Golden Brown</option>
+                <option value="Asian American, light golden skin tone">Asian American — Light Golden</option>
+                <option value="Black British, deep brown skin tone">Black British — Deep Brown</option>
+                <option value="Brazilian, warm caramel skin tone">Brazilian — Warm Caramel</option>
+                <option value="Chinese, fair cool porcelain skin tone">Chinese — Fair Cool Porcelain</option>
+                <option value="East African, deep mahogany skin tone">East African — Deep Mahogany</option>
+                <option value="East Asian, fair luminous skin tone">East Asian — Fair Luminous</option>
+                <option value="Ethiopian, deep warm brown skin tone">Ethiopian — Deep Warm Brown</option>
+                <option value="Filipino, warm golden tan skin tone">Filipino — Warm Golden Tan</option>
+                <option value="Ghanaian, deep rich brown skin tone">Ghanaian — Deep Rich Brown</option>
+                <option value="Indian, warm medium brown skin tone">Indian — Warm Medium Brown</option>
+                <option value="Indigenous American, warm copper skin tone">Indigenous American — Warm Copper</option>
+                <option value="Japanese, fair soft skin tone">Japanese — Fair Soft</option>
+                <option value="Korean, fair dewy skin tone">Korean — Fair Dewy</option>
+                <option value="Latina, light olive skin tone">Latina — Light Olive</option>
+                <option value="Latina, warm medium brown skin tone">Latina — Warm Medium Brown</option>
+                <option value="Mediterranean, warm olive skin tone">Mediterranean — Warm Olive</option>
+                <option value="Middle Eastern, warm golden skin tone">Middle Eastern — Warm Golden</option>
+                <option value="Mixed Race, warm golden beige skin tone">Mixed Race — Warm Golden Beige</option>
+                <option value="Nigerian, deep brown skin tone">Nigerian — Deep Brown</option>
+                <option value="North African, warm tan skin tone">North African — Warm Tan</option>
+                <option value="Pacific Islander, warm brown skin tone">Pacific Islander — Warm Brown</option>
+                <option value="Persian, warm golden skin tone">Persian — Warm Golden</option>
+                <option value="Puerto Rican, warm caramel skin tone">Puerto Rican — Warm Caramel</option>
+                <option value="Senegalese, deep blue-black skin tone">Senegalese — Deep Blue-Black</option>
+                <option value="South Asian, warm brown skin tone">South Asian — Warm Brown</option>
+                <option value="Southeast Asian, warm golden brown skin tone">Southeast Asian — Warm Golden Brown</option>
+                <option value="Vietnamese, warm light golden skin tone">Vietnamese — Warm Light Golden</option>
+                <option value="West African, rich dark brown skin tone">West African — Rich Dark Brown</option>
+                <option value="White American, fair skin tone">White American — Fair</option>
+                <option value="White European, fair porcelain skin tone">White European — Fair Porcelain</option>
+                <option value="White, warm peachy skin tone">White — Warm Peachy</option>
+              </select>
+            </div>
+
+            <!-- Body Type -->
+            <div class="field-card">
+              <span class="label">Body Type</span>
+              <select id="charBodyType" class="field" onchange="generateOutputs()">
+                <option value="none">None</option>
+                <option value="slim and lean figure">Slim & Lean</option>
+                <option value="athletic and toned figure">Athletic & Toned</option>
+                <option value="curvy and voluptuous figure">Curvy & Voluptuous</option>
+                <option value="full-figured bold figure">Full-Figured & Bold</option>
+                <option value="plus-size goddess figure">Plus-Size Goddess</option>
+                <option value="petite and delicate figure">Petite & Delicate</option>
+                <option value="tall and statuesque figure">Tall & Statuesque</option>
+                <option value="muscular and powerful build">Muscular & Powerful</option>
+                <option value="broad-shouldered commanding build">Broad-Shouldered & Commanding</option>
+                <option value="lean and defined build">Lean & Defined</option>
+                <option value="stocky and strong build">Stocky & Strong</option>
+              </select>
+            </div>
+
+            <!-- Age Vibe -->
+            <div class="field-card">
+              <span class="label">Age Vibe</span>
+              <select id="charAge" class="field" onchange="generateOutputs()">
+                <option value="none">None</option>
+                <option value="early 20s, youthful and vibrant">20s — Youthful & Vibrant</option>
+                <option value="late 20s, confident and polished">Late 20s — Confident & Polished</option>
+                <option value="30s, bold and established">30s — Bold & Established</option>
+                <option value="early 40s, radiant and authoritative">Early 40s — Radiant Authority</option>
+                <option value="late 40s, powerful and refined">Late 40s — Powerful & Refined</option>
+                <option value="50s, timeless and commanding">50s — Timeless & Commanding</option>
+                <option value="60s, legendary and graceful">60s — Legendary & Graceful</option>
+                <option value="70s, regal elder energy">70s — Regal Elder Energy</option>
+              </select>
+            </div>
+
+            <!-- Hair (gender-gated, full width) -->
+            <div class="field-card" style="grid-column:1/-1;">
+              <span class="label" id="hairLabel">Hair Style</span>
+              <select id="charHair" class="field" onchange="generateOutputs()">
+                <option value="none">None</option>
+              </select>
+            </div>
+
+            <!-- Pose (gender-gated) -->
+            <div class="field-card">
+              <span class="label">Pose &amp; Body Language</span>
+              <select id="charPose" class="field" onchange="generateOutputs()">
+                <option value="none">None</option>
+              </select>
+            </div>
+
+            <!-- Makeup — hidden for men -->
+            <div class="field-card" id="makeupCard">
+              <span class="label">Makeup &amp; Beauty Look</span>
+              <select id="charMakeup" class="field" onchange="generateOutputs()">
+                <option value="none">None</option>
+                <option value="bold dramatic red lip with sharp cat-eye liner">Bold Red Lip + Cat Eye</option>
+                <option value="deep wine lip with smoky sultry eye">Deep Wine Lip + Smoky Eye</option>
+                <option value="dark chocolate lip with intense kohl liner">Dark Chocolate Lip + Kohl Liner</option>
+                <option value="nude gloss with sculpted defined brows">Nude Gloss + Sculpted Brows</option>
+                <option value="glossy berry lip with dewy skin">Glossy Berry Lip + Dewy Skin</option>
+                <option value="matte coral lip with bronzed glow">Matte Coral Lip + Bronze Glow</option>
+                <option value="ombre plum lip with heavy dramatic lashes">Ombre Plum Lip + Heavy Lashes</option>
+                <option value="gold shimmery eye with nude skin">Gold Shimmer Eye + Nude Skin</option>
+                <option value="holographic chrome eye with clear gloss">Holographic Chrome Eye</option>
+                <option value="celestial silver eye with white liner">Celestial Silver Eye + White Liner</option>
+                <option value="opal iridescent glow with soft pink lip">Opal Iridescent Glow</option>
+                <option value="lavender pastel eye with soft blush">Lavender Pastel Eye + Blush</option>
+                <option value="electric blue cut-crease with bold brow">Electric Blue Cut-Crease</option>
+                <option value="jewel-encrusted eye art with crystal accents">Jewel Eye Art + Crystals</option>
+                <option value="dramatic graphic liner art with editorial finish">Graphic Liner Art</option>
+                <option value="sun-kissed bronzer with peachy gloss">Sun-Kissed Bronzer + Peachy Gloss</option>
+                <option value="high fashion editorial monochrome look">Editorial Monochrome</option>
+                <option value="deep burgundy smoky eye with strong brow">Burgundy Smoky + Strong Brow</option>
+                <option value="natural skin glow with defined lash">Natural Skin Glow + Defined Lash</option>
+                <option value="full glam — contour, highlight, and bold lash">Full Glam — Contour + Highlight</option>
+              </select>
+            </div>
+
+            <!-- Auto Traits from Zodiac -->
+            <div class="field-card" style="grid-column:1/-1;border-color:rgba(139,92,246,.3);">
+              <span class="label" style="color:#a78bfa;">Auto Traits — Pulled from Zodiac Sign</span>
+              <div class="grid-fields" style="gap:10px;margin-top:4px;">
+                <div><div class="tiny" style="color:#a78bfa;margin-bottom:3px;">Eye Energy</div><span class="auto-trait" id="autoEye">Pick a zodiac sign above</span></div>
+                <div><div class="tiny" style="color:#a78bfa;margin-bottom:3px;">Skin Glow</div><span class="auto-trait" id="autoSkin">Pick a zodiac sign above</span></div>
+                <div><div class="tiny" style="color:#a78bfa;margin-bottom:3px;">Character Vibe</div><span class="auto-trait" id="autoVibe">Pick a zodiac sign above</span></div>
+                <div><div class="tiny" style="color:#a78bfa;margin-bottom:3px;">Energy Words</div><span class="auto-trait" id="autoEnergy">Pick a zodiac sign above</span></div>
+              </div>
+            </div>
+
+            <!-- Custom character details -->
+            <div class="field-card" style="grid-column:1/-1;">
+              <span class="label">Custom Character Details</span>
+              <textarea id="charCustom" class="field" placeholder="e.g. striking cheekbones, full lips, gold jewelry, dramatic lashes, silver rings, defined jawline..." oninput="generateOutputs()"></textarea>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- MAIN BUILDER -->
+      <section class="glass section">
+        <div class="between" style="margin-bottom:14px;align-items:flex-start;">
+          <div>
+            <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Main Builder</h2>
+            <div class="tiny">Zodiac styling, camera, lighting, shadow, background, and effects.</div>
+          </div>
+          <div class="chip">Locks stay on during randomize</div>
+        </div>
+        <div id="builderGrid" class="grid-fields"></div>
+      </section>
+
+    </div>
+
+    <!-- OUTPUT COLUMN -->
+    <div id="outputArea" class="stack">
+
+      <section class="glass section">
+        <div class="between" style="margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Photo Prompt Output</h2>
+            <div class="tiny">Optimized for image rendering with zodiac styling and scene detail.</div>
+          </div>
+          <button class="btn" id="copyPhotoBtn2" type="button">Copy <span class="flash" id="flashPhoto2">✓</span></button>
+        </div>
+        <textarea id="photoOutput" class="prompt" readonly></textarea>
+      </section>
+
+      <section class="glass section">
+        <div class="between" style="margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Video Script Prompt Output</h2>
+            <div class="tiny">Structured for cinematic motion, camera moves, and atmosphere.</div>
+          </div>
+          <button class="btn" id="copyVideoBtn2" type="button">Copy <span class="flash" id="flashVideo2">✓</span></button>
+        </div>
+        <textarea id="videoOutput" class="prompt" readonly></textarea>
+      </section>
+
+      <section class="glass section">
+        <div class="between" style="margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Variation Output</h2>
+            <div class="tiny">Same zodiac aesthetic, different camera and lighting direction.</div>
+          </div>
+          <button class="btn" id="copyVariationsBtn" type="button">Copy <span class="flash" id="flashVar">✓</span></button>
+        </div>
+        <textarea id="variationOutput" class="prompt" readonly></textarea>
+      </section>
+
+      <section class="glass section">
+        <details>
+          <summary class="between" style="cursor:pointer;list-style:none;">
+            <div>
+              <h2 style="margin:0;font-size:1.25rem;font-weight:700;">Prompt History</h2>
+              <div class="tiny">Collapsible saved generations.</div>
+            </div>
+            <span class="chip">Open / Close</span>
+          </summary>
+          <div style="padding-top:16px;" id="historyList"></div>
+        </details>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="footer">All rights reserved by GlamorousGrammyGlowUp</div>
+</div>
+
+<script>
+/* ── ZODIAC DATA ── */
+const zodiacData = {
+  aries:       {name:'Aries',       keywords:'passion, courage, bold momentum, flame-born confidence',       eye:'Blazing intense fire stare',        skin:'Sun-kissed warm bronze glow',      vibe:'fierce and unstoppable, flame-born warrior',  energy:'passionate, courageous, dominant'},
+  taurus:      {name:'Taurus',      keywords:'luxury, devotion, grounded beauty, rich abundance',            eye:'Deep steady magnetic gaze',          skin:'Dewy rich warm luminosity',         vibe:'luxurious, sensual, grounded queen',           energy:'abundant, devoted, magnetic'},
+  gemini:      {name:'Gemini',      keywords:'duality, curiosity, quick wit, layered expression',            eye:'Quick electric dual-energy sparkle',  skin:'Luminous airy shimmer',             vibe:'playful, electric, dual-natured spirit',       energy:'witty, curious, multidimensional'},
+  cancer:      {name:'Cancer',      keywords:'intuition, tenderness, moonlit emotion, dreamy care',          eye:'Deep soulful moonlit emotion',        skin:'Ethereal porcelain soft glow',      vibe:'dreamy, tender, moonlit oracle',               energy:'intuitive, emotional, nurturing'},
+  leo:         {name:'Leo',         keywords:'radiance, drama, regal power, magnetic spotlight',             eye:'Fierce golden spotlight gaze',        skin:'Golden sun-drenched radiance',      vibe:'regal, magnetic, solar royalty',               energy:'radiant, dramatic, commanding'},
+  virgo:       {name:'Virgo',       keywords:'precision, grace, polished structure, refined intelligence',   eye:'Sharp piercing intelligent focus',    skin:'Porcelain flawless cool clarity',   vibe:'precise, refined, crystalline grace',          energy:'composed, intelligent, polished'},
+  libra:       {name:'Libra',       keywords:'balance, romance, visual harmony, elegant poise',              eye:'Soft romantic alluring depth',        skin:'Rosé soft luminous glow',           vibe:'elegant, charming, harmonious beauty',         energy:'balanced, romantic, graceful'},
+  scorpio:     {name:'Scorpio',     keywords:'mystery, transformation, intensity, hypnotic magnetism',       eye:'Hypnotic piercing dark intensity',    skin:'Deep rich mysterious warmth',       vibe:'intense, transformative, dark power',          energy:'magnetic, secretive, powerful'},
+  sagittarius: {name:'Sagittarius', keywords:'freedom, exploration, expansion, celestial adventure',         eye:'Wild adventurous fiery spark',        skin:'Sun-kissed earthy adventure glow',  vibe:'free-spirited, bold, horizon-chaser',          energy:'expansive, daring, joyful'},
+  capricorn:   {name:'Capricorn',   keywords:'ambition, legacy, authority, timeless discipline',             eye:'Steely cool determined authority',    skin:'Cool marble timeless clarity',      vibe:'authority, legacy, timeless power',            energy:'ambitious, disciplined, commanding'},
+  aquarius:    {name:'Aquarius',    keywords:'innovation, originality, future vision, electric intelligence', eye:'Electric visionary cosmic gaze',      skin:'Iridescent electric shimmer',       vibe:'futuristic, visionary, electric soul',         energy:'innovative, original, enlightened'},
+  pisces:      {name:'Pisces',      keywords:'fantasy, softness, spirit, fluid imagination',                 eye:'Deep dreamy ocean soul gaze',         skin:'Translucent dreamy luminance',      vibe:'ethereal, spiritual, soft mystic',             energy:'dreamy, fluid, transcendent'}
+};
+
+/* ── HAIR LISTS ── */
+const femaleHair = [
+  'None',
+  'Long bone-straight sleek hair','Long flowing beach waves','Long voluminous spiral curls',
+  'Long loose romantic soft waves','Long kinky coils — natural full texture','Long box braids',
+  'Long goddess locs','Long faux locs with gold cuffs','Long Senegalese twists',
+  'Long jumbo passion twists','Waist-length sisterlocs','Long straight hair with blunt bangs',
+  'Long barrel-curled glamour waves','Long feathered 70s-inspired layers',
+  'Mid-length layered shag cut','Mid-length curtain bangs with waves',
+  'Mid-length bouncy blowout','Mid-length chunky box braids',
+  'Mid-length Marley twists','Mid-length flat twist updo',
+  'Short sleek pixie cut','Short tapered natural afro',
+  'Short TWA — teeny weeny afro','Short stacked bob with waves',
+  'Short asymmetrical bob','Short finger waves slicked back',
+  'Big voluminous afro halo','High puff ponytail',
+  'Protective low bun with laid edges','Crown braid updo',
+  'Knotless braids in high bun','Half-up half-down with curls',
+  'Blown-out natural puff with volume','Bantu knots out',
+  'Feed-in cornrows to the back','Space buns with coils',
+  'Spinning with fabric flowing outward'
+];
+
+const maleHair = [
+  'None',
+  'Clean fade with short natural coils on top','Low fade with 360 waves','High top fade',
+  'Tape up with sharp line','Mid fade with curly top','Skin fade with two-strand twists on top',
+  'Shaped afro — defined edges','Short twist out natural','Cornrows straight to the back',
+  'Cornrows with fade sides','Short box braids','Medium box braids pulled back',
+  'Long box braids loose','Dreadlocks — short starter locs','Medium dreadlocks loose',
+  'Long dreadlocks with gold cuffs','Loc mohawk styled up','Short side part slick',
+  'Textured crop with fade','Curly undercut','Caesar cut with waves',
+  'Buzz cut clean','Shaved head — bald','Bald with full beard',
+  'Temp fade with sharp part','Slicked-back long hair','Long natural hair loose',
+  'Man bun high','Low man bun with slick edges','Short locs with bun',
+  'Braided mohawk','Viking braids back','Kinky twist out medium length',
+  'Short afro with beard','Low taper clean cut','Textured pompadour fade',
+  'Curly top with skin fade','Wavy medium length — surf style'
+];
+
+const nonbinaryHair = [
+  'None',
+  'Fluid long waves','Big natural afro halo','Long box braids',
+  'Short tapered fade','Loc mohawk','Slicked-back mid-length hair',
+  'Short textured crop','Long straight with bangs','Twisted updo',
+  'Shaved sides with long top','Mid-length natural coils',
+  'Cornrows to the back','Half-up half-down','Wavy undercut',
+  'Short asymmetrical cut','Long dreadlocs loose','Space buns',
+  'Kinky twist out','High puff ponytail'
+];
+
+/* ── POSE LISTS ── */
+const femalePoses = [
+  'None',
+  'Regal commanding stance, chin lifted, shoulders back',
+  'Seated throne pose, draped elegantly, one hand on armrest',
+  'Standing hands on hips, fierce confident energy',
+  'Over-the-shoulder glance, soft smoldering look',
+  'Arms crossed, powerful and unbothered expression',
+  'Leaning against wall, one knee bent, effortlessly poised',
+  'Full profile silhouette, chin raised with pride',
+  'Sitting cross-legged, editorial and grounded',
+  'Walking forward, fabric flowing, head held high',
+  'Crouching low, intense and focused energy',
+  'Arms raised above head, celestial and expansive',
+  'Lying down dramatically draped, goddess energy',
+  'One hand cupping face, soft and introspective',
+  'Back to camera, glancing over shoulder',
+  'Standing in doorway, dramatic silhouette',
+  'Kneeling regally, hands folded in lap',
+  'Reaching one arm upward toward sky',
+  'Standing in mist, otherworldly and ethereal',
+  'Hands framing face, close portrait energy',
+  'Two-step walk with attitude, fashion-forward editorial'
+];
+
+const malePoses = [
+  'None',
+  'Standing tall arms at sides, commanding dominant presence',
+  'Arms crossed over chest, strong and powerful stance',
+  'One hand in pocket, relaxed authority',
+  'Seated forward, elbows on knees, intense focused look',
+  'Leaning against wall, one foot back, cool and composed',
+  'Looking down from above angle, brooding and powerful',
+  'Full profile, chin sharp, jaw set, regal side view',
+  'Walking toward camera, long confident stride',
+  'Standing with legs wide, grounded warrior energy',
+  'Back to camera, broad shoulders filling frame',
+  'Crouching low, hands clasped, focused and intense',
+  'One knee on ground, fist to floor, hero pose',
+  'Arms raised wide, commanding the space',
+  'Seated on throne, king energy, legs planted',
+  'Over-the-shoulder look, brooding and mysterious',
+  'Standing in doorway, silhouette against light',
+  'Leaning on surface with both hands, close to camera',
+  'Hands clasped behind back, regal and composed',
+  'Tilting head down, eyes looking up through brow',
+  'Side profile, arms folded, stoic and dignified',
+  'Head bowed slightly in quiet intensity',
+  'Full body centered symmetrical stance, editorial power'
+];
+
+const nonbinaryPoses = [
+  'None',
+  'Fluid centered stance, balanced energy',
+  'One arm extended, expressive and open',
+  'Seated cross-legged, grounded and composed',
+  'Leaning to one side, asymmetrical editorial energy',
+  'Arms raised, expansive and free',
+  'Walking forward with intention and ease',
+  'Over-the-shoulder look, quiet mystery',
+  'Standing in profile, clean silhouette',
+  'Head tilted, introspective and soft',
+  'Hands framing face, expressive portrait',
+  'Feet planted wide, strong and present',
+  'Back to camera, atmospheric editorial',
+  'Crouching low, focused and grounded'
+];
+
+/* ── SIMPLE OPTIONS ── */
+const simpleOptions = {
+  zodiac:[['aries','Aries'],['taurus','Taurus'],['gemini','Gemini'],['cancer','Cancer'],['leo','Leo'],['virgo','Virgo'],['libra','Libra'],['scorpio','Scorpio'],['sagittarius','Sagittarius'],['capricorn','Capricorn'],['aquarius','Aquarius'],['pisces','Pisces']],
+  font:[['none','None'],['art-deco','Art Deco Display'],['calligraphy','Calligraphy Elegant'],['carved','Carved Stone'],['classic','Classic Bold'],['cosmic','Cosmic Distressed'],['cursive','Flowing Cursive'],['decorative','Decorative Script'],['elegant','Elegant Serif'],['futuristic','Futuristic Geometric'],['gothic','Gothic Blackletter'],['graffiti','Graffiti Street'],['handwritten','Handwritten Brush'],['hologram','Hologram Iridescent'],['luxury','Luxury Gold Leaf'],['metallic','Metallic Chrome'],['minimal','Minimal Geometric'],['modern','Modern Sans-Serif'],['neon-glow','Neon Glow'],['shadow','Shadow 3D'],['stencil','Stencil Bold'],['tech','Tech Monospace'],['vintage','Vintage Typewriter']],
+  colors:[['none','None'],['arctic','Arctic Whites and Icy Blues'],['bronze','Bronze and Copper'],['candy','Candy Pastels'],['coral','Coral and Turquoise'],['cyberpunk','Cyberpunk Neons'],['earthy','Earthy Greens and Browns'],['fiery','Fiery Reds and Golds'],['forest','Deep Forest and Emerald'],['gold','Gold and Champagne'],['iridescent','Iridescent Rainbow'],['lavender','Lavender and Dusty Rose'],['midnight','Midnight Blues and Silvers'],['monochrome','Monochrome Grayscale'],['mystic','Mystic Purples and Blacks'],['neon','Neon Cyans and Magentas'],['ocean','Ocean Blues and Teals'],['rose','Rose Golds and Blush'],['silver','Silver and Platinum'],['sunset','Sunset Oranges and Pinks'],['tropical','Tropical Vibrants'],['vintage','Vintage Sepia and Cream'],['volcanic','Volcanic Blacks and Crimson'],['wine','Deep Wine and Maroon']],
+  symbol:[['none','None'],['3d','3D Holographic'],['constellation','Constellation Dots'],['crystalline','Crystalline Faceted'],['embossed','Embossed Carved'],['ethereal','Ethereal Translucent'],['fire','Fire and Plasma'],['frozen','Frozen Ice Crystal'],['geometric','Geometric Minimalist'],['glitch','Glitch Digital'],['glowing','Glowing Neon'],['gradient','Gradient Flowing'],['ink-splash','Ink Splash Artistic'],['line-art','Line Art Minimalist'],['liquid','Liquid Mercury'],['marble','Marble Veined'],['metallic','Metallic and Chrome'],['mystic-aura','Mystic Aura'],['ornate','Ornate and Intricate'],['paper-cut','Paper Cut Layered'],['shadow','Shadow Silhouette'],['stained-glass','Stained Glass'],['textile','Textile Woven'],['watercolor','Watercolor Artistic'],['wooden','Wooden Carved']],
+  background:[['none','None'],['abstract','Abstract Celestial'],['aurora','Aurora Borealis'],['botanical','Botanical Garden'],['cityscape','Futuristic Cityscape'],['cosmic','Cosmic Nebula'],['cosmic-dust','Cosmic Dust Storm'],['crystalline','Crystalline Formations'],['digital','Digital Grid'],['ethereal','Ethereal Clouds'],['fire-lava','Fire and Lava'],['forest-mist','Misty Forest'],['geometric-mesh','Geometric Mesh'],['marble-temple','Marble Temple'],['mirror-reflection','Mirror Reflections'],['moon-surface','Moon Surface Landscape'],['mountain-peak','Mountain Peak Summit'],['ocean-deep','Deep Ocean Abyss'],['quantum','Quantum Particles'],['spiritual-mandala','Spiritual Mandala'],['stars','Star Field Galaxy'],['storm-clouds','Storm Clouds Thunder'],['time-warp','Time Warp Vortex'],['underwater','Underwater Coral'],['void','Void and Darkness']],
+  cameraShot:[['none','None'],['aerial-view','Aerial View'],['bust-portrait','Bust Portrait'],['close-up','Close-up'],['cowboy-shot','Cowboy Shot'],['detail-macro','Detail Macro'],['dutch-angle','Dutch Angle'],['extreme-close-up','Extreme Close-up'],['eye-level','Eye Level'],['fisheye-view','Fish-eye View'],['full-body','Full Body'],['hero-low-angle','Hero Low Angle'],['high-angle','High Angle'],['mid-shot','Mid Shot'],['overhead-top-down','Overhead Top-down'],['profile-side-view','Profile Side View'],['rear-three-quarter','Rear Three-quarter'],['shoulder-up-portrait','Shoulder-up Portrait'],['symmetrical-front-view','Symmetrical Front View'],['three-quarter-portrait','Three-quarter Portrait'],['ultra-wide-shot','Ultra Wide Shot'],['waist-up','Waist-up'],['wide-establishing','Wide Establishing'],['worms-eye-view','Worms-eye View']],
+  lensType:[['none','None'],['18mm-ultra-wide','18mm Ultra Wide'],['24mm-cinematic','24mm Cinematic'],['28mm-environmental','28mm Environmental'],['35mm-natural','35mm Natural'],['50mm-portrait','50mm Portrait'],['70mm-fashion','70mm Fashion'],['85mm-beauty','85mm Beauty'],['100mm-macro','100mm Macro'],['135mm-compression','135mm Compression'],['anamorphic-lens','Anamorphic Lens'],['crystal-sharp-digital','Crystal Sharp Digital'],['dreamy-diffusion-lens','Dreamy Diffusion Lens'],['vintage-film-lens','Vintage Film Lens']],
+  lightingMode:[['none','None'],['aurora-glow','Aurora Glow'],['backlit-halo','Backlit Halo'],['bioluminescent-shimmer','Bioluminescent Shimmer'],['candlelit-gold','Candlelit Gold'],['celestial-rim-light','Celestial Rim Light'],['cloud-filtered-moonlight','Cloud-filtered Moonlight'],['colored-gel-lighting','Colored Gel Lighting'],['crisp-editorial-lighting','Crisp Editorial Lighting'],['diffused-beauty-light','Diffused Beauty Light'],['dream-haze-glow','Dream Haze Glow'],['firelit-warmth','Firelit Warmth'],['hard-spotlight','Hard Spotlight'],['high-contrast-cinematic','High Contrast Cinematic'],['iridescent-glow','Iridescent Glow'],['luminous-side-light','Luminous Side Light'],['neon-edge-light','Neon Edge Light'],['soft-frontal-light','Soft Frontal Light'],['starburst-lighting','Starburst Lighting'],['sunrise-wash','Sunrise Wash'],['twilight-ambience','Twilight Ambience'],['underlighting-drama','Underlighting Drama'],['volumetric-god-rays','Volumetric God Rays']],
+  shadowMode:[['none','None'],['clean-minimal-shadow','Clean Minimal Shadow'],['crisp-studio-shadow','Crisp Studio Shadow'],['deep-sculpted-shadows','Deep Sculpted Shadows'],['dramatic-noir-shadows','Dramatic Noir Shadows'],['dream-soft-shadow-falloff','Dream-soft Shadow Falloff'],['eclipsed-shadow-wash','Eclipsed Shadow Wash'],['feathered-shadows','Feathered Shadows'],['floating-ambient-shadow','Floating Ambient Shadow'],['layered-atmospheric-shadows','Layered Atmospheric Shadows'],['long-directional-shadows','Long Directional Shadows'],['moody-shadow-veil','Moody Shadow Veil'],['mystic-silhouette-shadow','Mystic Silhouette Shadow'],['soft-under-shadow','Soft Under-shadow'],['volumetric-shadow-depth','Volumetric Shadow Depth']]
+};
+
+const dropdownData = {
+  ornateElements:['None','Astrolabe Details','Beaded Veils','Celestial Halo','Chain Drapes','Constellation Embroidery','Cosmic Smoke','Crystal Filigree','Floating Sigils','Gem-Encrusted Armor','Glitter Dust','Gold Leaf Accents','Halo Rings','Iridescent Feathers','Jeweled Chains','Luminous Runes','Marble Pedestals','Moon Crowns','Mystic Ribbons','Opal Armor Trim','Ornate Frames','Pearl Draping','Prismatic Aura','Sacred Geometry','Silk Streamers','Solar Motifs','Starbursts','Textured Metallics','Velvet Panels','Wing Motifs']
+};
+
+const presets=[
+  {name:'Aurora Pisces Muse',values:{zodiac:'pisces',colors:['lavender','ocean'],symbol:['ethereal','constellation'],background:['underwater','ethereal'],lightingMode:['aurora-glow','dream-haze-glow'],cameraShot:['shoulder-up-portrait'],ornateElements:['Celestial Halo']}},
+  {name:'Solar Leo Sovereign',values:{zodiac:'leo',colors:['gold','fiery'],symbol:['ornate','fire'],background:['marble-temple'],lightingMode:['hard-spotlight','starburst-lighting'],cameraShot:['hero-low-angle'],ornateElements:['Solar Motifs']}},
+  {name:'Scorpio Noir Enchantress',values:{zodiac:'scorpio',colors:['wine','mystic'],symbol:['glowing','mystic-aura'],background:['void','storm-clouds'],lightingMode:['high-contrast-cinematic','underlighting-drama'],shadowMode:['dramatic-noir-shadows']}},
+  {name:'Gemini Mirror Twin',values:{zodiac:'gemini',colors:['iridescent','silver'],symbol:['gradient'],background:['mirror-reflection','geometric-mesh'],cameraShot:['symmetrical-front-view'],lensType:['35mm-natural'],ornateElements:['Sacred Geometry']}},
+  {name:'Capricorn Marble Authority',values:{zodiac:'capricorn',colors:['bronze','monochrome'],symbol:['embossed','metallic'],background:['marble-temple','mountain-peak'],lightingMode:['crisp-editorial-lighting']}},
+  {name:'Cancer Moonlit Oracle',values:{zodiac:'cancer',colors:['silver','ocean'],symbol:['ethereal','watercolor'],background:['moon-surface','ethereal'],ornateElements:['Moon Crowns'],lightingMode:['cloud-filtered-moonlight']}},
+  {name:'Aries Inferno Knight',values:{zodiac:'aries',colors:['fiery','volcanic'],symbol:['fire','metallic'],background:['fire-lava','storm-clouds'],cameraShot:['hero-low-angle']}},
+  {name:'Libra Rose Gold Harmony',values:{zodiac:'libra',colors:['rose','gold'],symbol:['ornate','stained-glass'],background:['botanical','spiritual-mandala'],lightingMode:['diffused-beauty-light']}},
+  {name:'Virgo Crystal Precision',values:{zodiac:'virgo',colors:['arctic','silver'],symbol:['crystalline','line-art'],background:['crystalline','abstract'],lightingMode:['crisp-editorial-lighting','volumetric-god-rays'],shadowMode:['clean-minimal-shadow']}},
+  {name:'Taurus Emerald Luxe',values:{zodiac:'taurus',colors:['forest','gold'],symbol:['ornate','metallic'],background:['botanical','marble-temple'],ornateElements:['Gold Leaf Accents']}},
+  {name:'Sagittarius Sky Archer',values:{zodiac:'sagittarius',colors:['sunset','gold'],symbol:['glowing','gradient'],background:['mountain-peak','stars'],cameraShot:['wide-establishing'],lightingMode:['sunrise-wash']}},
+  {name:'Aquarius Neon Futurist',values:{zodiac:'aquarius',colors:['cyberpunk','neon'],symbol:['glitch','3d'],background:['cityscape','digital'],ornateElements:['Prismatic Aura'],lightingMode:['neon-edge-light','colored-gel-lighting']}},
+  {name:'Cosmic Editorial Beauty',values:{zodiac:'pisces',colors:['silver','lavender'],symbol:['constellation','ethereal'],background:['abstract','cosmic'],cameraShot:['close-up'],lensType:['85mm-beauty'],lightingMode:['diffused-beauty-light']}},
+  {name:'Celestial Fashion Cover',values:{zodiac:'leo',colors:['gold','midnight'],symbol:['metallic','glowing'],background:['cityscape','stars'],cameraShot:['waist-up'],lensType:['70mm-fashion']}},
+  {name:'Mystic Zodiac Artifact',values:{zodiac:'scorpio',colors:['mystic','silver'],symbol:['ornate','embossed'],background:['void','spiritual-mandala'],ornateElements:['Astrolabe Details','Luminous Runes'],cameraShot:['detail-macro'],lensType:['100mm-macro']}}
+];
+
+const fields=[
+  {key:'zodiac',label:'Zodiac Sign',type:'single',source:'zodiac',custom:true},
+  {key:'font',label:'Font Style',type:'multiSimple',source:'font',custom:true},
+  {key:'colors',label:'Color Palette',type:'multiSimple',source:'colors',custom:true},
+  {key:'symbol',label:'Symbol Style',type:'multiSimple',source:'symbol',custom:true},
+  {key:'background',label:'Background Scene',type:'multiSimple',source:'background',custom:true},
+  {key:'ornateElements',label:'Ornate Elements',type:'multi',custom:true},
+  {key:'cameraShot',label:'Camera Shot',type:'multiSimple',source:'cameraShot',custom:true},
+  {key:'lensType',label:'Lens Type',type:'multiSimple',source:'lensType',custom:true},
+  {key:'lightingMode',label:'Lighting',type:'multiSimple',source:'lightingMode',custom:true},
+  {key:'shadowMode',label:'Shadow',type:'multiSimple',source:'shadowMode',custom:true},
+  {key:'effects',label:'Extra Effects',type:'text',custom:true,placeholder:'Example: stardust trails, volumetric glow, floating petals, lens bloom'},
+  {key:'customDetails',label:'Master Custom Details',type:'textarea',custom:false,placeholder:'Add extra scene notes, styling, rendering preferences, or special direction here.'}
+];
+
+const defaults={zodiac:'pisces',font:['classic'],colors:['fiery'],symbol:['glowing'],background:['abstract'],ornateElements:['Celestial Halo'],cameraShot:['three-quarter-portrait'],lensType:['85mm-beauty'],lightingMode:['diffused-beauty-light'],shadowMode:['dream-soft-shadow-falloff'],effects:'particle shimmer, cinematic glow, atmospheric depth',customDetails:''};
+
+const uiState={locks:{},history:JSON.parse(localStorage.getItem('zodiacPromptHistory')||'[]'),charOn:false};
+
+/* ── HELPERS ── */
+function el(id){return document.getElementById(id);}
+function selectedValues(node){return Array.from(node.selectedOptions).map(o=>o.value).filter(v=>v&&v.toLowerCase()!=='none');}
+function optionLookup(src){const m={};(simpleOptions[src]||[]).forEach(p=>m[p[0]]=p[1]);return m;}
+const displayMaps={font:optionLookup('font'),colors:optionLookup('colors'),symbol:optionLookup('symbol'),background:optionLookup('background'),cameraShot:optionLookup('cameraShot'),lensType:optionLookup('lensType'),lightingMode:optionLookup('lightingMode'),shadowMode:optionLookup('shadowMode')};
+function pickDisplay(values,fallback,srcMap){if(!values||!values.length)return fallback;if(!srcMap)return values.join(', ');return values.map(v=>srcMap[v]||v).join(', ');}
+
+async function copyText(id,flashId){
+  const node=el(id);const text=node.value||'';
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);}else{node.focus();node.select();document.execCommand('copy');}}
+  catch(e){node.focus();node.select();document.execCommand('copy');}
+  const f=el(flashId);if(f){f.classList.add('show');setTimeout(()=>f.classList.remove('show'),1800);}
+}
+
+/* ── CHARACTER TOGGLE ── */
+function toggleChar(){
+  uiState.charOn=!uiState.charOn;
+  el('charToggle').classList.toggle('on',uiState.charOn);
+  el('charBody').className=uiState.charOn?'on':'off';
+  generateOutputs();
+}
+
+/* ── GENDER GATE ── */
+function fillSelect(node,options){
+  node.innerHTML='';
+  options.forEach(function(opt){const o=document.createElement('option');o.value=opt;o.textContent=opt;node.appendChild(o);});
+}
+
+function onGenderChange(){
+  const gender=el('charGender').value;
+  const hairSel=el('charHair');
+  const poseSel=el('charPose');
+  const mkCard=el('makeupCard');
+
+  if(gender==='man'){
+    fillSelect(hairSel,maleHair);
+    fillSelect(poseSel,malePoses);
+    mkCard.classList.add('hidden');
+    el('charMakeup').value='none';
+  } else if(gender==='nonbinary'){
+    fillSelect(hairSel,nonbinaryHair);
+    fillSelect(poseSel,nonbinaryPoses);
+    mkCard.classList.remove('hidden');
+  } else {
+    fillSelect(hairSel,femaleHair);
+    fillSelect(poseSel,femalePoses);
+    mkCard.classList.remove('hidden');
+  }
+  generateOutputs();
+}
+
+/* ── BUILD BUILDER ── */
+function populateSelectPairs(node,pairs,isSingle){pairs.forEach(function(pair){const o=document.createElement('option');o.value=pair[0];o.textContent=pair[1];node.appendChild(o);});}
+
+function makeFieldCard(field){
+  const wrap=document.createElement('div');wrap.className='field-card';
+  const header=document.createElement('div');header.className='between';header.style.marginBottom='12px';
+  const lbl=document.createElement('label');lbl.className='label';lbl.style.marginBottom='0';lbl.textContent=field.label;header.appendChild(lbl);
+  const lock=document.createElement('button');lock.type='button';lock.className='btn lock';lock.style.cssText='padding:7px 12px;font-size:12px;';lock.textContent='Lock';
+  lock.addEventListener('click',function(){uiState.locks[field.key]=!uiState.locks[field.key];lock.classList.toggle('active',Boolean(uiState.locks[field.key]));lock.textContent=uiState.locks[field.key]?'Locked':'Lock';});
+  header.appendChild(lock);wrap.appendChild(header);
+  let input;
+  if(field.type==='single'){input=document.createElement('select');input.id=field.key;input.className='field';populateSelectPairs(input,simpleOptions[field.source],true);}
+  else if(field.type==='multiSimple'){input=document.createElement('select');input.id=field.key;input.className='field';input.multiple=true;populateSelectPairs(input,simpleOptions[field.source],false);input.size=7;}
+  else if(field.type==='multi'){input=document.createElement('select');input.id=field.key;input.className='field';input.multiple=true;const pairs=dropdownData[field.key].map(v=>[v,v]);populateSelectPairs(input,pairs,false);input.size=7;}
+  else if(field.type==='textarea'){input=document.createElement('textarea');input.id=field.key;input.className='field';input.placeholder=field.placeholder||'';}
+  else{input=document.createElement('input');input.id=field.key;input.className='field';input.type='text';input.placeholder=field.placeholder||'';}
+  wrap.appendChild(input);
+  if(field.custom){const el2=document.createElement('label');el2.className='label';el2.style.marginTop='14px';el2.textContent=field.label+' Custom Text';wrap.appendChild(el2);const ex=document.createElement('textarea');ex.id=field.key+'Custom';ex.className='field';ex.placeholder='Optional custom '+field.label.toLowerCase()+' details...';wrap.appendChild(ex);}
+  return wrap;
+}
+
+function buildBuilder(){const grid=el('builderGrid');grid.innerHTML='';fields.forEach(function(field){grid.appendChild(makeFieldCard(field));});}
+
+function buildPresets(){
+  const grid=el('presetGrid');grid.innerHTML='';
+  presets.forEach(function(preset,i){
+    const btn=document.createElement('button');btn.type='button';btn.className='btn';btn.style.cssText='text-align:left;border-radius:18px;padding:12px 14px;';
+    btn.innerHTML='<div style="font-size:14px;font-weight:700;margin-bottom:4px;">'+(i+1)+'. '+preset.name+'</div><div class="tiny">Click to apply.</div>';
+    btn.addEventListener('click',function(){applyPreset(preset);});grid.appendChild(btn);
+  });
+}
+
+/* ── SET / GET ── */
+function setSelectValues(node,values){Array.from(node.options).forEach(function(opt){opt.selected=values.indexOf(opt.value)>-1;});if(!values.length&&node.options.length)node.options[0].selected=true;}
+
+function setValues(values){
+  fields.forEach(function(field){
+    const node=el(field.key);if(!node)return;
+    const value=values&&values[field.key]!==undefined?values[field.key]:defaults[field.key];
+    if(field.type==='multi'||field.type==='multiSimple')setSelectValues(node,Array.isArray(value)?value:[]);
+    else node.value=value!==undefined?value:'';
+    const custom=el(field.key+'Custom');if(custom)custom.value=values&&values[field.key+'Custom']?values[field.key+'Custom']:'';
+  });
+  generateOutputs();
+}
+
+function getFormState(){
+  const state={};
+  fields.forEach(function(field){
+    const node=el(field.key);if(!node)return;
+    if(field.type==='multi'||field.type==='multiSimple')state[field.key]=selectedValues(node);
+    else state[field.key]=String(node.value||'').trim();
+  });
+  return state;
+}
+
+function getCustomText(key){const node=el(key+'Custom');return node?String(node.value||'').trim():'';}
+function customBundleText(){return fields.map(function(f){const v=getCustomText(f.key);return v?f.label+': '+v:'';}).filter(Boolean).join('; ');}
+
+/* ── CHARACTER PROMPT LINE ── */
+function buildCharacterLine(zodiac){
+  if(!uiState.charOn)return'';
+  const gender=el('charGender').value;
+  const ethnicity=el('charEthnicity').value;
+  const bodyType=el('charBodyType').value;
+  const age=el('charAge').value;
+  const hair=el('charHair').value;
+  const pose=el('charPose').value;
+  const makeup=(gender!=='man')?el('charMakeup').value:'none';
+  const custom=el('charCustom').value.trim();
+
+  // update auto-trait display
+  el('autoEye').textContent=zodiac.eye||'—';
+  el('autoSkin').textContent=zodiac.skin||'—';
+  el('autoVibe').textContent=zodiac.vibe||'—';
+  el('autoEnergy').textContent=zodiac.energy||'—';
+
+  const parts=[];
+  if(gender&&gender!=='none')parts.push(gender==='nonbinary'?'non-binary androgynous person':gender);
+  if(age&&age!=='none')parts.push(age);
+  if(ethnicity&&ethnicity!=='none')parts.push(ethnicity);
+  if(bodyType&&bodyType!=='none')parts.push(bodyType);
+  if(hair&&hair!=='none')parts.push(hair+' hair');
+
+  let line=parts.length?'Subject: '+parts.join(', ')+'.':'';
+  const autoLine=[zodiac.eye,zodiac.skin,zodiac.vibe,zodiac.energy].filter(Boolean).join(', ');
+  if(autoLine)line+=' Zodiac auto-traits: '+autoLine+'.';
+  if(pose&&pose!=='none')line+=' Pose: '+pose+'.';
+  if(makeup&&makeup!=='none')line+=' Beauty look: '+makeup+'.';
+  if(custom)line+=' Additional character notes: '+custom+'.';
+  return line;
+}
+
+/* ── ART DIRECTION HELPERS ── */
+function getArtValues(id){
+  const node=el(id);if(!node)return[];
+  return Array.from(node.selectedOptions).map(o=>o.value).filter(v=>v&&v!=='none');
+}
+function buildArtDirectionLine(){
+  const style=getArtValues('artStyle');
+  const text=getArtValues('artText');
+  const accents=getArtValues('artAccents');
+  const color=getArtValues('artColor');
+  const bg=getArtValues('artBackground');
+  const finish=getArtValues('artFinish');
+  const parts=[];
+  if(style.length) parts.push('Art style: '+style.join('; ')+'.');
+  if(text.length) parts.push('Text treatment: '+text.join(', ')+'.');
+  if(accents.length) parts.push('Accent elements: '+accents.join(', ')+'.');
+  if(color.length) parts.push('Color mood: '+color.join(', ')+'.');
+  if(bg.length) parts.push('Background: '+bg.join(', ')+'.');
+  if(finish.length) parts.push('Finish and rendering: '+finish.join(', ')+'.');
+  return parts.length?parts.join(' '):'';
+}
+
+/* ── GENERATE ── */
+function generateOutputs(){
+  const state=getFormState();
+  const zodiac=zodiacData[state.zodiac]||zodiacData.pisces;
+  el('generator-title').textContent='Currently building: '+zodiac.name;
+  const fonts=pickDisplay(state.font,'Classic Bold',displayMaps.font);
+  const colors=pickDisplay(state.colors,'celestial luxury tones',displayMaps.colors);
+  const symbols=pickDisplay(state.symbol,'elegant zodiac representation',displayMaps.symbol);
+  const backgrounds=state.background&&state.background.length?pickDisplay(state.background,'',displayMaps.background):'subject-suitable celestial background for '+zodiac.name;
+  const ornate=pickDisplay(state.ornateElements,'minimal ornate detailing');
+  const camera=pickDisplay(state.cameraShot,'Three-quarter Portrait',displayMaps.cameraShot);
+  const lens=pickDisplay(state.lensType,'85mm Beauty',displayMaps.lensType);
+  const lighting=pickDisplay(state.lightingMode,'cinematic celestial lighting',displayMaps.lightingMode);
+  const shadow=pickDisplay(state.shadowMode,'soft dimensional shadows',displayMaps.shadowMode);
+  const effects=state.effects||'particle shimmer, cinematic glow, atmospheric depth';
+  const customDetails=state.customDetails||'';
+  const customBundle=customBundleText();
+  const charLine=buildCharacterLine(zodiac);
+  const artLine=buildArtDirectionLine();
+
+  const photoPrompt=[
+    'Create a high-end '+zodiac.name+' zodiac artwork featuring the '+zodiac.name+' sign.',
+    '',
+    artLine?'Art direction: '+artLine:'',
+    charLine?charLine:'',
+    'Typography direction: the word "'+zodiac.name+'" appears in '+fonts+', treated with '+colors+', premium texture, elegant dimensionality, and polished celestial refinement.',
+    'Symbol direction: include '+symbols+' interpretations of the '+zodiac.name+' sign integrated with the typography and scene.',
+    'Scene direction: place within '+backgrounds+', fully suitable for the zodiac and celestial subject matter.',
+    'Visual styling: ornate elements '+ornate+'; camera '+camera+'; lens '+lens+'; lighting '+lighting+'; shadows '+shadow+'; effects '+effects+'.',
+    'Mood keywords: '+zodiac.keywords+'.',
+    'Creative rule: each render must feel fresh and visually distinct while maintaining the same overall zodiac aesthetic.',
+    'Output type: ultra-detailed premium photo prompt, luxury astrology editorial, cohesive composition, rich materials, 4K, print-ready.',
+    customBundle?'Custom category notes: '+customBundle+'.':'',
+    customDetails?'Additional master details: '+customDetails+'.':''
+  ].filter(Boolean).join('\n');
+
+  const videoPrompt=[
+    'Create a cinematic video script prompt based on the '+zodiac.name+' zodiac aesthetic.',
+    '',
+    artLine?'Art direction: '+artLine:'',
+    charLine?charLine:'',
+    'Core visual identity: '+zodiac.name+', '+colors+', '+symbols+', background built from '+backgrounds+'.',
+    'Styling direction: ornate elements '+ornate+'.',
+    'Camera plan: use '+camera+' framing with '+lens+'; cinematic movement, parallax, slow reveal, premium composition.',
+    'Lighting plan: '+lighting+'. Shadow plan: '+shadow+'. Effects: '+effects+'.',
+    'Script structure: opening environment reveal, hero focus on typography and symbol, styled zodiac centerpiece, detail close-ups, motion transition, final iconic end frame.',
+    'Creative rule: each render must feel fresh and visually distinct while maintaining the same overall zodiac aesthetic.',
+    'Output type: lush cinematic video prompt, luxury celestial fantasy, polished motion design, immersive atmosphere.',
+    customBundle?'Custom category notes: '+customBundle+'.':'',
+    customDetails?'Additional master details: '+customDetails+'.':''
+  ].filter(Boolean).join('\n');
+
+  el('photoOutput').value=photoPrompt;
+  el('videoOutput').value=videoPrompt;
+}
+
+/* ── RANDOMIZE ── */
+function sample(list,count){const pool=list.slice();const out=[];while(pool.length&&out.length<count){const i=Math.floor(Math.random()*pool.length);out.push(pool.splice(i,1)[0]);}return out;}
+
+function randomizeForm(){
+  fields.forEach(function(field){
+    if(uiState.locks[field.key])return;
+    const node=el(field.key);if(!node)return;
+    if(field.type==='multiSimple'){const vals=simpleOptions[field.source].map(p=>p[0]).filter(v=>v!=='none');setSelectValues(node,sample(vals,Math.random()>.6?2:1));}
+    else if(field.type==='multi'){const vals=dropdownData[field.key].filter(v=>v!=='None');setSelectValues(node,sample(vals,Math.random()>.6?2:1));}
+    else if(field.type==='single'){const vals=simpleOptions[field.source].map(p=>p[0]);node.value=sample(vals,1)[0];}
+    else if(field.type==='text'){const seeds=['stardust trails, soft bloom, floating sparks','volumetric glow, glitter dust, lens shimmer','mist curls, radiant particles, atmospheric haze'];node.value=sample(seeds,1)[0];}
+    else if(field.type==='textarea'){node.value='';}
+    const custom=el(field.key+'Custom');if(custom&&!uiState.locks[field.key])custom.value='';
+  });
+  generateOutputs();
+}
+
+/* ── CLEAR / SAVE / HISTORY ── */
+function clearAll(){
+  // clear every main builder field directly to none/empty
+  fields.forEach(function(field){
+    const node=el(field.key);
+    if(!node)return;
+    if(field.type==='multi'||field.type==='multiSimple'){
+      Array.from(node.options).forEach(function(opt){opt.selected=false;});
+      if(node.options[0])node.options[0].selected=true; // select None
+    } else {
+      node.value='none';
+    }
+    const custom=el(field.key+'Custom');
+    if(custom)custom.value='';
+  });
+  // clear all art direction dropdowns to None
+  ['artStyle','artText','artAccents','artColor','artBackground','artFinish'].forEach(function(id){
+    const node=el(id);
+    if(!node)return;
+    Array.from(node.options).forEach(function(opt){opt.selected=false;});
+    if(node.options[0])node.options[0].selected=true;
+  });
+  // clear all character fields to none/empty
+  ['charGender','charEthnicity','charBodyType','charAge','charMakeup'].forEach(function(id){
+    const node=el(id);
+    if(node)node.value='none';
+  });
+  el('charCustom').value='';
+  el('photoOutput').value='';
+  el('videoOutput').value='';
+  el('variationOutput').value='';
+  onGenderChange();
+}
+
+function savePrompt(){
+  const entry={time:new Date().toLocaleString(),photo:el('photoOutput').value,video:el('videoOutput').value};
+  uiState.history.unshift(entry);uiState.history=uiState.history.slice(0,15);
+  localStorage.setItem('zodiacPromptHistory',JSON.stringify(uiState.history));renderHistory();
+}
+
+function escapeHtml(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function renderHistory(){
+  const list=el('historyList');list.innerHTML='';
+  if(!uiState.history.length){list.innerHTML='<div class="tiny">No saved prompts yet.</div>';return;}
+  uiState.history.forEach(function(item,i){
+    const card=document.createElement('div');card.className='field-card';card.style.marginBottom='12px';
+    card.innerHTML='<div class="between" style="margin-bottom:8px;"><div style="font-size:14px;font-weight:700;">Saved Prompt '+(i+1)+'</div><div class="tiny">'+escapeHtml(item.time)+'</div></div><details><summary class="tiny" style="cursor:pointer;">View saved outputs</summary><div style="padding-top:12px;display:grid;gap:12px;"><textarea class="prompt" readonly>'+escapeHtml(item.photo)+'</textarea><textarea class="prompt" readonly>'+escapeHtml(item.video)+'</textarea></div></details>';
+    list.appendChild(card);
+  });
+}
+
+function createVariations(){
+  const zodiac=zodiacData[el('zodiac').value]||zodiacData.pisces;
+  const seeds=['switch to a sleek celestial layout, low angle camera, neon edge light, futuristic zodiac city scene','switch to an ornate regal layout, rich textures, close-up camera, moonlit side light, marble temple zodiac scene','switch to a flowing ethereal layout, luminous accents, wide cinematic framing, volumetric god rays, cosmic nebula environment'];
+  const lines=seeds.map(function(seed,i){return 'Variation '+(i+1)+': Keep the same '+zodiac.name+' celestial aesthetic, but fully change camera, lighting, scene, and styling emphasis. Use '+seed+'.';});
+  el('variationOutput').value=lines.join('\n\n');
+}
+
+function applyPreset(preset){
+  const merged=Object.assign({},defaults,getFormState(),preset.values||{});
+  setValues(merged);el('outputArea').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ── EVENTS ── */
+function addEventHandlers(){
+  fields.forEach(function(field){
+    const node=el(field.key);if(!node)return;
+    const ev=field.type==='text'||field.type==='textarea'?'input':'change';
+    node.addEventListener(ev,generateOutputs);
+    const custom=el(field.key+'Custom');if(custom)custom.addEventListener('input',generateOutputs);
+  });
+  el('generateMain').addEventListener('click',generateOutputs);
+  el('generateTop').addEventListener('click',generateOutputs);
+  el('variationBtn').addEventListener('click',createVariations);
+  el('randomizeBtn').addEventListener('click',randomizeForm);
+  el('clearBtn').addEventListener('click',clearAll);
+  el('saveBtn').addEventListener('click',savePrompt);
+  el('copyPhotoBtn').addEventListener('click',function(){copyText('photoOutput','flashPhoto');});
+  el('copyPhotoBtn2').addEventListener('click',function(){copyText('photoOutput','flashPhoto2');});
+  el('copyVideoBtn').addEventListener('click',function(){copyText('videoOutput','flashVideo');});
+  el('copyVideoBtn2').addEventListener('click',function(){copyText('videoOutput','flashVideo2');});
+  el('copyVariationsBtn').addEventListener('click',function(){copyText('variationOutput','flashVar');});
+  el('jumpToOutput').addEventListener('click',function(){el('outputArea').scrollIntoView({behavior:'smooth',block:'start'});});
+}
+
+/* ── SPARKLE CANVAS ── */
+(function(){
+  const canvas=document.getElementById('sparkleCanvas');
+  const ctx=canvas.getContext('2d');
+  const particles=[];
+  const colors=['#a78bfa','#F59E0B','#34d399','#f472b6','#67e8f9','#fff'];
+
+  function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+  resize();
+  window.addEventListener('resize',resize);
+
+  function spawn(){
+    const x=Math.random()*canvas.width;
+    const y=Math.random()*canvas.height;
+    const size=Math.random()*3+1;
+    const color=colors[Math.floor(Math.random()*colors.length)];
+    const speedX=(Math.random()-.5)*1.2;
+    const speedY=-(Math.random()*1.5+.5);
+    const life=Math.random()*120+80;
+    particles.push({x,y,size,color,speedX,speedY,life,maxLife:life,angle:Math.random()*Math.PI*2,spin:(Math.random()-.5)*.15});
+  }
+
+  function drawStar(ctx,x,y,r,a){
+    ctx.save();ctx.translate(x,y);ctx.rotate(a);
+    ctx.beginPath();
+    for(let i=0;i<4;i++){
+      const angle=i*(Math.PI/2);
+      ctx.moveTo(0,0);
+      ctx.lineTo(Math.cos(angle)*r,Math.sin(angle)*r);
+    }
+    ctx.stroke();ctx.restore();
+  }
+
+  let frame=0;
+  function loop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    frame++;
+    if(frame%18===0)spawn(); // new sparkle every 18 frames
+
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];
+      const alpha=p.life/p.maxLife;
+      ctx.globalAlpha=alpha*.85;
+      ctx.strokeStyle=p.color;
+      ctx.lineWidth=p.size*.4;
+      drawStar(ctx,p.x,p.y,p.size*2.5,p.angle);
+
+      // also draw a dot
+      ctx.globalAlpha=alpha*.5;
+      ctx.fillStyle=p.color;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.size*.5,0,Math.PI*2);
+      ctx.fill();
+
+      p.x+=p.speedX;p.y+=p.speedY;p.angle+=p.spin;p.life--;
+      if(p.life<=0)particles.splice(i,1);
+    }
+    ctx.globalAlpha=1;
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+buildBuilder();
+buildPresets();
+setValues(defaults);
+onGenderChange();
+addEventHandlers();
+renderHistory();
+createVariations();
+</script>
+</body>
+</html>
